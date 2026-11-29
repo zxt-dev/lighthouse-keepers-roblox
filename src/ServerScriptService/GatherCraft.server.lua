@@ -1,0 +1,114 @@
+-- Resource gathering and crafting (all checks on the server).
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local craftEvent = ReplicatedStorage:WaitForChild("Craft")
+local lighthouseHealth = workspace:WaitForChild("Lighthouse"):WaitForChild("Health")
+
+local MAX_LIGHTHOUSE = 1000
+local MAX_TRAPS = 10
+local RESPAWN_TIME = 30
+
+local RECIPES = {
+	Repair = { Wood = 10, Scrap = 5 },
+	SpikeTrap = { Wood = 5, Scrap = 3 },
+}
+
+local function initPlayer(player)
+	player:SetAttribute("Wood", 0)
+	player:SetAttribute("Scrap", 0)
+	player:SetAttribute("Food", 0)
+	player:SetAttribute("Traps", 0)
+end
+
+Players.PlayerAdded:Connect(initPlayer)
+for _, p in ipairs(Players:GetPlayers()) do
+	initPlayer(p)
+end
+
+-- Gathering
+local function setupNode(node)
+	if node:FindFirstChildOfClass("ProximityPrompt") then return end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Gather " .. tostring(node:GetAttribute("ResourceType"))
+	prompt.HoldDuration = 1
+	prompt.Parent = node
+
+	prompt.Triggered:Connect(function(player)
+		local kind = node:GetAttribute("ResourceType")
+		local amount = node:GetAttribute("Amount") or 1
+		if not kind or not player:GetAttribute(kind) then return end
+
+		player:SetAttribute(kind, player:GetAttribute(kind) + amount)
+
+		-- hide and respawn the node
+		prompt.Enabled = false
+		node.Transparency = 1
+		node.CanCollide = false
+		task.delay(RESPAWN_TIME, function()
+			node.Transparency = 0
+			node.CanCollide = true
+			prompt.Enabled = true
+		end)
+	end)
+end
+
+for _, node in ipairs(CollectionService:GetTagged("Resource")) do
+	setupNode(node)
+end
+CollectionService:GetInstanceAddedSignal("Resource"):Connect(setupNode)
+
+-- Crafting
+local function makeTrap(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+
+	local trap = Instance.new("Part")
+	trap.Name = "SpikeTrap"
+	trap.Size = Vector3.new(4, 0.5, 4)
+	trap.Anchored = true
+	trap.Color = Color3.fromRGB(60, 60, 60)
+	trap.Material = Enum.Material.Metal
+	trap.Position = root.Position + root.CFrame.LookVector * 5 - Vector3.new(0, 2.5, 0)
+	trap.Parent = workspace
+
+	trap.Touched:Connect(function(hit)
+		local enemy = hit.Parent
+		if not CollectionService:HasTag(enemy, "Enemy") then return end
+		if enemy:GetAttribute("TrapCooldown") then return end
+		local hum = enemy:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		hum:TakeDamage(20)
+		enemy:SetAttribute("TrapCooldown", true)
+		task.delay(1, function()
+			if enemy.Parent then enemy:SetAttribute("TrapCooldown", nil) end
+		end)
+	end)
+
+	player:SetAttribute("Traps", player:GetAttribute("Traps") + 1)
+	return true
+end
+
+craftEvent.OnServerEvent:Connect(function(player, recipeName)
+	if typeof(recipeName) ~= "string" then return end
+	local cost = RECIPES[recipeName]
+	if not cost then return end
+
+	for item, needed in pairs(cost) do
+		if (player:GetAttribute(item) or 0) < needed then return end
+	end
+
+	if recipeName == "Repair" then
+		if lighthouseHealth.Value >= MAX_LIGHTHOUSE then return end
+		lighthouseHealth.Value = math.min(MAX_LIGHTHOUSE, lighthouseHealth.Value + 100)
+	elseif recipeName == "SpikeTrap" then
+		if player:GetAttribute("Traps") >= MAX_TRAPS then return end
+		if not makeTrap(player) then return end
+	end
+
+	for item, needed in pairs(cost) do
+		player:SetAttribute(item, player:GetAttribute(item) - needed)
+	end
+end)
