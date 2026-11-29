@@ -30,6 +30,15 @@ local bossFolder = ServerStorage:FindFirstChild("Bosses")
 
 local alive = 0
 local pendingShips = 0
+local currentOpts = { health = 50, damage = 10, lhDamage = 5 }
+
+-- Bosses fire this event to summon minions
+local minionEvent = ServerStorage:FindFirstChild("SpawnMinions")
+if not minionEvent then
+	minionEvent = Instance.new("BindableEvent")
+	minionEvent.Name = "SpawnMinions"
+	minionEvent.Parent = ServerStorage
+end
 
 -- On-screen notices
 local noticeId = 0
@@ -40,6 +49,15 @@ local function notice(text)
 	task.delay(6, function()
 		if noticeId == id then workspace:SetAttribute("Notice", "") end
 	end)
+end
+
+local function bossReward()
+	for _, p in ipairs(Players:GetPlayers()) do
+		p:SetAttribute("Wood", (p:GetAttribute("Wood") or 0) + 10)
+		p:SetAttribute("Scrap", (p:GetAttribute("Scrap") or 0) + 5)
+		p:SetAttribute("Food", (p:GetAttribute("Food") or 0) + 2)
+	end
+	notice("Boss defeated! Supplies recovered.")
 end
 
 -- Enemies
@@ -60,6 +78,9 @@ local function spawnEnemy(opts)
 
 	hum.Died:Connect(function()
 		alive -= 1
+		if opts.isBoss then
+			bossReward()
+		end
 		task.wait(3)
 		enemy:Destroy()
 	end)
@@ -97,6 +118,13 @@ local function spawnEnemy(opts)
 		end
 	end)
 end
+
+minionEvent.Event:Connect(function(n)
+	for i = 1, math.clamp(n or 3, 1, 12) do
+		spawnEnemy(currentOpts)
+		task.wait(0.5)
+	end
+end)
 
 -- Ships
 local function shipLost()
@@ -163,8 +191,13 @@ local function runShip()
 end
 
 -- Main game
+-- wait for saved data and at least one player
+repeat task.wait(0.5) until workspace:GetAttribute("SaveReady")
+repeat task.wait(0.5) until #Players:GetPlayers() >= 1
+local startDay = workspace:GetAttribute("StartDay") or 1
+
 workspace:SetAttribute("TotalNights", TOTAL_DAYS)
-workspace:SetAttribute("Night", 1)
+workspace:SetAttribute("Night", startDay)
 workspace:SetAttribute("Timer", 0)
 workspace:SetAttribute("Enemies", 0)
 workspace:SetAttribute("Notice", "")
@@ -177,12 +210,14 @@ task.spawn(function()
 end)
 
 -- Day 1 story intro
-workspace:SetAttribute("Phase", "Intro")
-task.wait(INTRO_TIME)
+if startDay == 1 then
+	workspace:SetAttribute("Phase", "Intro")
+	task.wait(INTRO_TIME)
+end
 
 local won = true
 
-for day = 1, TOTAL_DAYS do
+for day = startDay, TOTAL_DAYS do
 	workspace:SetAttribute("Night", day)
 	workspace:SetAttribute("Phase", "Day")
 	TweenService:Create(Lighting, TweenInfo.new(5), { ClockTime = 15 }):Play()
@@ -200,7 +235,8 @@ for day = 1, TOTAL_DAYS do
 	local healthMult = 1 + day * 0.04
 	local damage = 10 + math.floor(day / 10) * 2
 	local count = math.min(4 + math.floor(day * 0.4), 30) + #Players:GetPlayers() * 2
-	if isBoss then count = math.floor(count / 2) end
+if isBoss then count = math.floor(count / 2) end
+	currentOpts = { health = 50 * healthMult, damage = damage, lhDamage = 5 }
 
 	-- ships
 	local shipCount = 1 + math.floor(day / 25)
@@ -226,11 +262,7 @@ for day = 1, TOTAL_DAYS do
 	-- normal enemies
 	for i = 1, count do
 		if lighthouseHealth.Value <= 0 then break end
-		spawnEnemy({
-			health = 50 * healthMult,
-			damage = damage,
-			lhDamage = 5,
-		})
+		spawnEnemy(currentOpts)
 		task.wait(2)
 	end
 

@@ -16,10 +16,12 @@ local RECIPES = {
 }
 
 local function initPlayer(player)
-	player:SetAttribute("Wood", 0)
-	player:SetAttribute("Scrap", 0)
-	player:SetAttribute("Food", 0)
-	player:SetAttribute("Traps", 0)
+	-- only set defaults if the save system hasn't already loaded values
+	for _, name in ipairs({ "Wood", "Scrap", "Food", "Traps" }) do
+		if player:GetAttribute(name) == nil then
+			player:SetAttribute(name, 0)
+		end
+	end
 end
 
 Players.PlayerAdded:Connect(initPlayer)

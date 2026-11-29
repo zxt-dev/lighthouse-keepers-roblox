@@ -15,18 +15,21 @@ local STUN_TIME = 2
 
 local operator = nil
 lamp:SetAttribute("Operated", false)
+		lamp:SetAttribute("OperatorId", 0)
 local aimDir = lamp.CFrame.LookVector
 
 prompt.Triggered:Connect(function(player)
 	if operator == nil then
 		operator = player
 		lamp:SetAttribute("Operated", true)
+		lamp:SetAttribute("OperatorId", player.UserId)
 		controlEvent:FireClient(player, true)
 		prompt.ActionText = "Light in use"
 	elseif operator == player then
 		controlEvent:FireClient(player, false)
 		operator = nil
 		lamp:SetAttribute("Operated", false)
+		lamp:SetAttribute("OperatorId", 0)
 		prompt.ActionText = "Operate Light"
 	end
 end)
@@ -35,6 +38,7 @@ Players.PlayerRemoving:Connect(function(player)
 	if operator == player then
 		operator = nil
 		lamp:SetAttribute("Operated", false)
+		lamp:SetAttribute("OperatorId", 0)
 		prompt.ActionText = "Operate Light"
 	end
 end)

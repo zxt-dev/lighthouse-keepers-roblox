@@ -19,6 +19,9 @@ Gather by day, defend by night, and keep the light on for passing ships.
 | `src/ServerScriptService/LighthouseBeam.server.lua` | ServerScriptService | Script |
 | `src/ServerScriptService/GatherCraft.server.lua` | ServerScriptService | Script |
 | `src/ServerScriptService/Combat.server.lua` | ServerScriptService | Script |
+| `src/ServerScriptService/SaveSystem.server.lua` | ServerScriptService | Script |
+| `src/ServerScriptService/BossAbilities.server.lua` | ServerScriptService | Script |
+| `src/ServerScriptService/Cosmetics.server.lua` | ServerScriptService | Script |
 | `src/StarterPlayerScripts/BeamClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CraftUI.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CombatClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
@@ -30,7 +33,7 @@ Gather by day, defend by night, and keep the light on for passing ships.
 
 1. Open Roblox Studio > new Baseplate game.
 2. Lighting > set **Technology = Future** (a script can't change this).
-3. Create all 11 scripts from the table above and paste each file's code.
+3. Create all 14 scripts from the table above and paste each file's code.
 4. Press Play. `Remotes` and `WorldSetup` automatically create the RemoteEvents, a placeholder lighthouse, lamp, spawns, ship path, dock and a placeholder `SeaCreature` enemy if they don't exist.
 5. Add resource nodes: make Parts for trees/scrap/berries. For each Part:
    - Tag Editor (View > Tag Editor): add the tag `Resource`
@@ -58,12 +61,40 @@ Gather by day, defend by night, and keep the light on for passing ships.
 - `LighthouseBeam`: `RANGE`, `HALF_ANGLE`, `DAMAGE`, `STUN_TIME`.
 - `GatherCraft`: `RECIPES`, `RESPAWN_TIME`.
 
+## Saving
+
+- `SaveSystem` saves each player's **best day** and **escape count** (always).
+- On **private/reserved servers** it also saves the **current day, lighthouse health and everyone's resources**, so a group can continue the 100-day run later. Public servers always start at day 1.
+- When a run ends (win or lose), the saved run is cleared and everyone is sent to a fresh server after 20 seconds.
+- Players who join late get a starter pack of Wood/Scrap scaled to the current day (catch-up so nobody is stuck behind).
+- To test in Studio: Game Settings > Security > turn on **Enable Studio Access to API Services**. (Studio is not a private server, so run saving stays off there.)
+
+## Boss abilities (`BossAbilities`)
+
+| Boss days | Abilities |
+|---|---|
+| 10 | Slam |
+| 20 | Slam, Summon |
+| 30 | Slam, Rush |
+| 40 | Summon, Fog |
+| 50 | Slam, Rush, Summon |
+| 60 | Slam, Fog, Rush |
+| 70 | Summon, Rush, Fog |
+| 80-100 | Slam, Summon, Fog, Rush |
+
+Slam shows a red circle: dodge roll out of it. Under 30% health a boss gets enraged. Beating a boss gives everyone supplies.
+
+## Cosmetics (`Cosmetics`)
+
+Cosmetic-only beam colors. Create Game Passes in the Creator Dashboard and paste their IDs into `BEAM_PASSES`. IDs of `0` are ignored. Nothing here affects gameplay.
+
 ## Known limits / TODO
 
 - Scripts are written but not yet tested in Studio. Expect small bugs; copy the Output error text when you find one.
-- 100 days is several hours. Needs a save system (DataStore) or shorter days.
+- 100 days is several hours. Run progress is only saved on private/reserved servers (see Saving).
 - No sword or animations yet; needs models and Animation Editor work.
-- Boss special attacks are not written yet (each boss is just a big enemy).
+- Boss abilities are simple (slam, summon, rush, fog). Add animations, sounds and effects later.
+- No sounds or music yet (needs Roblox audio asset IDs).
 - Dark Souls look: lighting is done in `AtmosphereSetup`. For realism add PBR textures and a low-poly-but-detailed mesh pass in Blender.
 - Monetization: cosmetics only.
 
