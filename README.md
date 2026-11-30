@@ -22,19 +22,26 @@ Gather by day, defend by night, and keep the light on for passing ships.
 | `src/ServerScriptService/SaveSystem.server.lua` | ServerScriptService | Script |
 | `src/ServerScriptService/BossAbilities.server.lua` | ServerScriptService | Script |
 | `src/ServerScriptService/Cosmetics.server.lua` | ServerScriptService | Script |
+| `src/ReplicatedStorage/Config.lua` | ReplicatedStorage (make this first) | ModuleScript named `Config` |
+| `src/ReplicatedStorage/UITheme.lua` | ReplicatedStorage | ModuleScript named `UITheme` |
+| `src/ServerScriptService/HubSetup.server.lua` | ServerScriptService | Script |
+| `src/ServerScriptService/LobbyService.server.lua` | ServerScriptService | Script |
+| `src/ServerScriptService/HubData.server.lua` | ServerScriptService | Script |
+| `src/StarterPlayerScripts/MainMenu.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
+| `src/StarterPlayerScripts/LobbyClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/BeamClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CraftUI.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CombatClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/HUD.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 
-`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. Make one in Studio per file, name it the same, and paste the code.
+`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. `Config.lua` and `UITheme.lua` are **ModuleScripts** that go in ReplicatedStorage (create these two first). Make one in Studio per file, name it the same, and paste the code.
 
 ## Setup checklist (first time on a PC)
 
 1. Open Roblox Studio > new Baseplate game.
 2. Lighting > set **Technology = Future** (a script can't change this).
-3. Create all 14 scripts from the table above and paste each file's code.
-4. Press Play. `Remotes` and `WorldSetup` automatically create the RemoteEvents, a placeholder lighthouse, lamp, spawns, ship path, dock and a placeholder `SeaCreature` enemy if they don't exist.
+3. Create all 21 scripts (13 Scripts, 6 LocalScripts, 2 ModuleScripts) from the table above and paste each file's code.
+4. Press Play. You will see the port (hub) first. To test the survival game itself, set `DEV_FORCE_MODE = "Game"` at the top of `Config`. `Remotes` and `WorldSetup` automatically create the RemoteEvents, a placeholder lighthouse, lamp, spawns, ship path, dock and a placeholder `SeaCreature` enemy if they don't exist.
 5. Add resource nodes: make Parts for trees/scrap/berries. For each Part:
    - Tag Editor (View > Tag Editor): add the tag `Resource`
    - Attributes: `ResourceType` (text: `Wood`, `Scrap` or `Food`) and `Amount` (number, e.g. 3)
@@ -60,6 +67,32 @@ Gather by day, defend by night, and keep the light on for passing ships.
 - `Combat`: stamina costs, damage, cooldowns.
 - `LighthouseBeam`: `RANGE`, `HALF_ANGLE`, `DAMAGE`, `STUN_TIME`.
 - `GatherCraft`: `RECIPES`, `RESPAWN_TIME`.
+
+## How a session flows (one place, two modes)
+
+The game is a single Roblox place that runs in two modes (see `Config.Mode`):
+
+- **Hub (the port):** the normal public servers. Shows the main menu and the docks.
+- **Game (the island):** reserved servers created when a lobby sails. Runs the 100-day survival loop. Detected automatically by `Config`.
+
+1. Players join the port. The **main menu** appears: Play, How to Play, Updates, Stats, Settings, Credits.
+2. After Play you can walk around the quay. There are **8 wooden docks**, each with a **white square**.
+3. The first player on a square chooses **Public**, **Friends only** or **Invite only**, a **crew size (1-8)**, and (if they have one) whether to **continue their saved run**.
+4. The host is teleported into the dock's lobby area. **Barriers** stop anyone walking out; the only way out is the **Leave** button (the host leaving closes the lobby).
+5. Other players touching the square: **Public** = join instantly. **Friends only** = only the host's friends. **Invite only** = only invited players.
+6. **Invite only** lobbies show an **Invite** button above Leave, listing everyone in the port. An invite lasts **60 seconds** (the countdown is also 60s, since friends can be late). Players can accept or refuse a popup.
+7. The ship sails **20 seconds** after the lobby opens (60s for invite only), or when the host presses **Set Sail**. It does not need to be full, but a full lobby sails after 5 seconds.
+8. Everyone is teleported to a fresh reserved server running the survival game. **Return to Port** (top-left) or the end of a run sends players back.
+
+**Settings > Lobby invitations** lets each player accept invites from Everyone, Friends or No one.
+
+## Look and feel (`UITheme`)
+
+All UI shares one theme: rotted wood panels with double borders and rivets, rusted iron, hanging chains, swaying algae, barnacles, drifting sea fog, dark vignettes and a rotating 3D anchor on the main menu. Change colors and fonts at the top of `UITheme`. Titles use the GrenzeGotisch font, falling back to Antique if it is not available.
+
+### Testing the lobby in Studio
+
+Use **Test > Clients and Servers** with 2 or more players. Docks, pads, invites and barriers work. The final teleport only works in the published game, so Studio shows "The ship could not sail" and retries.
 
 ## Saving
 
@@ -90,6 +123,9 @@ Cosmetic-only beam colors. Create Game Passes in the Creator Dashboard and paste
 
 ## Known limits / TODO
 
+- Teleporting from the port to the island only works in the published game (not Studio). Test with a friend or an alt account.
+- The UI and port are built from code, with no image assets. Custom art (icons, textures) can be dropped in later.
+- If a host leaves, the lobby closes and everyone is sent back out.
 - Scripts are written but not yet tested in Studio. Expect small bugs; copy the Output error text when you find one.
 - 100 days is several hours. Run progress is only saved on private/reserved servers (see Saving).
 - No sword or animations yet; needs models and Animation Editor work.

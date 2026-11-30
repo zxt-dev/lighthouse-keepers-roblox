@@ -1,48 +1,52 @@
--- Resource counter and craft buttons.
+-- Supplies panel: resource counts and craft buttons.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+local UI = require(ReplicatedStorage:WaitForChild("UITheme"))
+local C = UI.Colors
+local new = UI.new
 
 local player = Players.LocalPlayer
 local craftEvent = ReplicatedStorage:WaitForChild("Craft")
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "CraftGui"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
+local gui = new("ScreenGui", { Name = "CraftGui", ResetOnSpawn = false, DisplayOrder = 9 }, player:WaitForChild("PlayerGui"))
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 170)
-frame.Position = UDim2.new(0, 10, 0.5, -85)
-frame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-frame.BackgroundTransparency = 0.2
-frame.Parent = gui
+local panel, content = UI.Panel(gui, {
+	Name = "Supplies",
+	Size = UDim2.new(0, 230, 0, 200),
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 10, 0.5, 0),
+	Title = "Supplies",
+	TitleHeight = 40,
+	TitleSize = 22,
+	Algae = 7,
+	AlgaeLength = 26,
+	Barnacles = 4,
+})
 
-local label = Instance.new("TextLabel")
-label.Size = UDim2.new(1, 0, 0, 50)
-label.BackgroundTransparency = 1
-label.TextColor3 = Color3.fromRGB(220, 220, 220)
-label.TextScaled = true
-label.Parent = frame
+local counts = new("TextLabel", {
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, 28),
+	Font = UI.BodyFont,
+	TextColor3 = C.Bone,
+	TextScaled = true,
+	Text = "",
+}, content)
+new("UITextSizeConstraint", { MaxTextSize = 15 }, counts)
 
-local function makeButton(text, y, recipe)
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, -10, 0, 50)
-	b.Position = UDim2.new(0, 5, 0, y)
-	b.Text = text
-	b.TextScaled = true
-	b.BackgroundColor3 = Color3.fromRGB(70, 75, 90)
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Parent = frame
-	b.Activated:Connect(function()
-		craftEvent:FireServer(recipe)
-	end)
-end
-
-makeButton("Repair (10W 5S)", 55, "Repair")
-makeButton("Trap (5W 3S)", 110, "SpikeTrap")
+local repairBtn = UI.Button(content, "Repair  (10 W, 5 S)", { Style = "Primary", Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, 34), MaxTextSize = 18 })
+local trapBtn = UI.Button(content, "Spike Trap  (5 W, 3 S)", { Style = "Primary", Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, 78), MaxTextSize = 18 })
+repairBtn.Activated:Connect(function()
+	craftEvent:FireServer("Repair")
+end)
+trapBtn.Activated:Connect(function()
+	craftEvent:FireServer("SpikeTrap")
+end)
 
 local function refresh()
-	label.Text = string.format("Wood %d | Scrap %d | Food %d",
+	counts.Text = string.format("Wood %d   Scrap %d   Food %d",
 		player:GetAttribute("Wood") or 0,
 		player:GetAttribute("Scrap") or 0,
 		player:GetAttribute("Food") or 0)
