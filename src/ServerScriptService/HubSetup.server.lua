@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 if Config.Mode ~= "Hub" then return end
 local UI = require(ReplicatedStorage:WaitForChild("UITheme"))
+local ModelBuilder = require(ReplicatedStorage:WaitForChild("ModelBuilder"))
 
 -- remove the Baseplate template's ground and spawn
 local baseplate = workspace:FindFirstChild("Baseplate")
@@ -228,18 +229,13 @@ for i = 1, Config.DOCK_COUNT do
 	end
 
 	-- moored ship behind the lobby area
-	local ship = Instance.new("Model")
-	ship.Name = "Ship"
-	mk(ship, "Hull", Vector3.new(12, 6, 34), CFrame.new(x, 0.5, -112), DARK_WOOD, Enum.Material.Wood)
-	mk(ship, "Deck", Vector3.new(10, 0.6, 30), CFrame.new(x, 3.7, -112), WOOD, Enum.Material.WoodPlanks)
-	mk(ship, "Mast", Vector3.new(1, 24, 1), CFrame.new(x, 15, -112), DARK_WOOD, Enum.Material.Wood)
-	mk(ship, "Sail", Vector3.new(11, 15, 0.4), CFrame.new(x, 17, -111), Color3.fromRGB(150, 142, 124), Enum.Material.Fabric, { Transparency = 0.1 })
-	local lantern = mk(ship, "Lantern", Vector3.new(1.5, 1.5, 1.5), CFrame.new(x, 5, -127.5), Color3.fromRGB(255, 190, 110), Enum.Material.Neon, { Shape = Enum.PartType.Ball, CanCollide = false })
-	local lanternLight = Instance.new("PointLight")
-	lanternLight.Range = 22
-	lanternLight.Color = Color3.fromRGB(255, 170, 90)
-	lanternLight.Parent = lantern
-	table.insert(flickerLights, lanternLight)
+	local ship = ModelBuilder.Ship()
+	ship:PivotTo(CFrame.new(x, 0.6, -112))
+	for _, d in ipairs(ship:GetDescendants()) do
+		if d:IsA("PointLight") then
+			table.insert(flickerLights, d)
+		end
+	end
 	ship.Parent = dock
 
 	dock.Parent = docksFolder

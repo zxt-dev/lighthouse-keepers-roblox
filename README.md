@@ -29,18 +29,21 @@ Gather by day, defend by night, and keep the light on for passing ships.
 | `src/ServerScriptService/HubData.server.lua` | ServerScriptService | Script |
 | `src/StarterPlayerScripts/MainMenu.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/LobbyClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
+| `src/ReplicatedStorage/ModelBuilder.lua` | ReplicatedStorage | ModuleScript named `ModelBuilder` |
+| `src/ServerScriptService/PlayerGear.server.lua` | ServerScriptService | Script |
+| `src/StarterPlayerScripts/CreatureAnimator.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/BeamClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CraftUI.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CombatClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/HUD.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 
-`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. `Config.lua` and `UITheme.lua` are **ModuleScripts** that go in ReplicatedStorage (create these two first). Make one in Studio per file, name it the same, and paste the code.
+`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. `Config.lua`, `UITheme.lua` and `ModelBuilder.lua` are **ModuleScripts** that go in ReplicatedStorage (create these three first). Make one in Studio per file, name it the same, and paste the code.
 
 ## Setup checklist (first time on a PC)
 
 1. Open Roblox Studio > new Baseplate game.
 2. Lighting > set **Technology = Future** (a script can't change this).
-3. Create all 21 scripts (13 Scripts, 6 LocalScripts, 2 ModuleScripts) from the table above and paste each file's code.
+3. Create all 24 scripts (14 Scripts, 7 LocalScripts, 3 ModuleScripts) from the table above and paste each file's code.
 4. Press Play. You will see the port (hub) first. To test the survival game itself, set `DEV_FORCE_MODE = "Game"` at the top of `Config`. `Remotes` and `WorldSetup` automatically create the RemoteEvents, a placeholder lighthouse, lamp, spawns, ship path, dock and a placeholder `SeaCreature` enemy if they don't exist.
 5. Add resource nodes: make Parts for trees/scrap/berries. For each Part:
    - Tag Editor (View > Tag Editor): add the tag `Resource`
@@ -67,6 +70,24 @@ Gather by day, defend by night, and keep the light on for passing ships.
 - `Combat`: stamina costs, damage, cooldowns.
 - `LighthouseBeam`: `RANGE`, `HALF_ANGLE`, `DAMAGE`, `STUN_TIME`.
 - `GatherCraft`: `RECIPES`, `RESPAWN_TIME`.
+
+## Quick start: the ready-made place file (no copy-pasting)
+
+`release/LighthouseKeepers.rbxlx` is a complete place with every script already in the right place.
+
+1. Install Roblox Studio and open the file (File > Open from File).
+2. Game Settings > Security: turn on **Enable Studio Access to API Services** (needed for saving).
+3. File > Publish to Roblox As... (make a new game). Teleports between the port and the island only work in the published game.
+4. In Game Settings > Basic Info set the max players to at least 8, then make the game public.
+5. Test with a friend or an alt account: two clients, one hosts a lobby, the other joins.
+
+If anything is red in the Output window, send a screenshot to Claude.
+
+## Models
+
+There are no uploaded meshes. Every model is built from Parts by `ModelBuilder`, so it works with no Blender and no PC:
+the sea creature (with a walking, breathing animation), 10 different bosses (one per tier, each bigger with horns, tentacles, a giant anchor, runes, halo and crown), ships, the lighthouse, trees, scrap piles, berry bushes, the sword and spike traps.
+If you later make better models in Blender, put them in ServerStorage with the same names (`SeaCreature`, `Bosses/Boss_10` ...) and they replace the built ones.
 
 ## How a session flows (one place, two modes)
 

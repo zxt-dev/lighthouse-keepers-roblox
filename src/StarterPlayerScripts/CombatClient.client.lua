@@ -1,10 +1,12 @@
--- Health and stamina bars, Attack and Dodge buttons (mobile) and keys (PC).
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
+-- Health and stamina bars, Attack and Dodge buttons (mobile) and keys (PC), sword swing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-if Config.Mode ~= "Game" then return end
 local UI = require(ReplicatedStorage:WaitForChild("UITheme"))
 local new = UI.new
 
@@ -36,11 +38,36 @@ if player.Character then
 end
 player.CharacterAdded:Connect(hookCharacter)
 
+-- sword swing: bend the right shoulder joint on this screen
+local swinging = false
+local function swing()
+	if swinging then return end
+	local char = player.Character
+	if not char then return end
+	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
+	if not shoulder or not shoulder:IsA("Motor6D") then return end
+	swinging = true
+	local base = shoulder.C0
+	local function go(offset, seconds, style)
+		local tween = TweenService:Create(shoulder, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad), { C0 = base * offset })
+		tween:Play()
+		tween.Completed:Wait()
+	end
+	go(CFrame.Angles(math.rad(155), 0, math.rad(-10)), 0.12)
+	go(CFrame.Angles(math.rad(30), 0, math.rad(25)), 0.1)
+	go(CFrame.new(), 0.2)
+	shoulder.C0 = base
+	swinging = false
+end
+
+local function attack()
+	attackEvent:FireServer()
+	task.spawn(swing)
+end
+
 local attackBtn = UI.RoundButton(gui, "Strike", { Size = UDim2.new(0, 78, 0, 78), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -70, 1, -190), MaxTextSize = 20 })
 local dodgeBtn = UI.RoundButton(gui, "Roll", { Size = UDim2.new(0, 78, 0, 78), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -160, 1, -130), MaxTextSize = 20 })
-attackBtn.Activated:Connect(function()
-	attackEvent:FireServer()
-end)
+attackBtn.Activated:Connect(attack)
 dodgeBtn.Activated:Connect(function()
 	dodgeEvent:FireServer()
 end)
@@ -49,7 +76,7 @@ end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if input.KeyCode == Enum.KeyCode.F then
-		attackEvent:FireServer()
+		attack()
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		dodgeEvent:FireServer()
 	end

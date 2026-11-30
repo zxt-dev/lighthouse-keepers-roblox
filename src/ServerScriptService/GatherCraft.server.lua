@@ -32,12 +32,37 @@ for _, p in ipairs(Players:GetPlayers()) do
 	initPlayer(p)
 end
 
+-- hide / show a whole resource (a lone Part or a Model of parts)
+local function setVisible(node, visible)
+	local root = (node.Parent and node.Parent:IsA("Model")) and node.Parent or node
+	local list = { root }
+	for _, d in ipairs(root:GetDescendants()) do
+		table.insert(list, d)
+	end
+	for _, p in ipairs(list) do
+		if p:IsA("BasePart") then
+			if visible then
+				p.Transparency = p:GetAttribute("OrigT") or 0
+				p.CanCollide = p:GetAttribute("OrigC") or false
+			else
+				if p:GetAttribute("OrigT") == nil then
+					p:SetAttribute("OrigT", p.Transparency)
+					p:SetAttribute("OrigC", p.CanCollide)
+				end
+				p.Transparency = 1
+				p.CanCollide = false
+			end
+		end
+	end
+end
+
 -- Gathering
 local function setupNode(node)
 	if node:FindFirstChildOfClass("ProximityPrompt") then return end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Gather " .. tostring(node:GetAttribute("ResourceType"))
 	prompt.HoldDuration = 1
+	prompt.MaxActivationDistance = 10
 	prompt.Parent = node
 
 	prompt.Triggered:Connect(function(player)
@@ -47,13 +72,10 @@ local function setupNode(node)
 
 		player:SetAttribute(kind, player:GetAttribute(kind) + amount)
 
-		-- hide and respawn the node
 		prompt.Enabled = false
-		node.Transparency = 1
-		node.CanCollide = false
+		setVisible(node, false)
 		task.delay(RESPAWN_TIME, function()
-			node.Transparency = 0
-			node.CanCollide = true
+			setVisible(node, true)
 			prompt.Enabled = true
 		end)
 	end)
@@ -79,9 +101,27 @@ local function makeTrap(player)
 	trap.Position = root.Position + root.CFrame.LookVector * 5 - Vector3.new(0, 2.5, 0)
 	trap.Parent = workspace
 
+	-- little iron spikes
+	for ix = -1, 1 do
+		for iz = -1, 1 do
+			local spike = Instance.new("Part")
+			spike.Name = "Spike"
+			spike.Size = Vector3.new(0.4, 1.1, 0.4)
+			spike.Anchored = true
+			spike.CanCollide = false
+			spike.Material = Enum.Material.Metal
+			spike.Color = Color3.fromRGB(90, 86, 80)
+			spike.CFrame = trap.CFrame * CFrame.new(ix * 1.2, 0.7, iz * 1.2)
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Cone
+			m.Parent = spike
+			spike.Parent = trap
+		end
+	end
+
 	trap.Touched:Connect(function(hit)
 		local enemy = hit.Parent
-		if not CollectionService:HasTag(enemy, "Enemy") then return end
+		if not enemy or not CollectionService:HasTag(enemy, "Enemy") then return end
 		if enemy:GetAttribute("TrapCooldown") then return end
 		local hum = enemy:FindFirstChildOfClass("Humanoid")
 		if not hum then return end
