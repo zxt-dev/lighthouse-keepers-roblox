@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 if Config.Mode ~= "Hub" then return end
 local UI = require(ReplicatedStorage:WaitForChild("UITheme"))
+local Roster = require(ReplicatedStorage:WaitForChild("Roster"))
 local C = UI.Colors
 local new = UI.new
 
@@ -62,6 +63,7 @@ messageRemote.OnClientEvent:Connect(toast)
 local current = nil
 local createDock = nil
 local selectedMode = "Public"
+local selectedDifficulty = "Normal"
 local crewSize = 4
 local wantsContinue = false
 local savedDayValue = nil
@@ -69,9 +71,9 @@ local invitedUntil = {}
 local refreshCreate
 
 -- ===== create-lobby panel =====
-local createPanel, createContent = UI.Panel(gui, { Name = "Create", Size = UDim2.new(0.88, 0, 0.88, 0), Title = "Open a Lobby", Visible = false, ZIndex = 6, Algae = 12 })
-new("UISizeConstraint", { MaxSize = Vector2.new(520, 370) }, createPanel)
-new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, createContent)
+local createPanel, createContent = UI.Panel(gui, { Name = "Create", Size = UDim2.new(0.92, 0, 0.96, 0), Title = "Open a Lobby", Visible = false, ZIndex = 6, Algae = 12 })
+new("UISizeConstraint", { MaxSize = Vector2.new(520, 410) }, createPanel)
+new("UIListLayout", { Padding = UDim.new(0, 3), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, createContent)
 
 local dockLabel = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Font = UI.TitleFont, TextColor3 = C.Bone, TextScaled = true, Text = "", LayoutOrder = 1 }, createContent)
 new("UITextSizeConstraint", { MaxTextSize = 18 }, dockLabel)
@@ -90,17 +92,30 @@ local descLabel = new("TextLabel", {
 	LayoutOrder = 3,
 }, createContent)
 
-local crewRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 4 }, createContent)
+local diffRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 4 }, createContent)
+new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, diffRow)
+local diffDesc = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Font = UI.BodyFont, TextColor3 = Color3.fromRGB(190, 184, 166), TextSize = 12, TextWrapped = true, Text = "", LayoutOrder = 5 }, createContent)
+local diffButtons = {}
+for i, d in ipairs(Roster.Difficulties) do
+	local b = UI.Button(diffRow, d.name, { Style = "Primary", Size = UDim2.new(0.24, 0, 1, 0), LayoutOrder = i, MaxTextSize = 16 })
+	diffButtons[d.id] = b
+	b.Activated:Connect(function()
+		selectedDifficulty = d.id
+		refreshCreate()
+	end)
+end
+
+local crewRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 6 }, createContent)
 new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, crewRow)
 new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(0, 90, 0, 30), Font = UI.TitleFont, TextColor3 = C.Gold, TextScaled = true, Text = "Crew size", LayoutOrder = 1 }, crewRow)
 local minusBtn = UI.RoundButton(crewRow, "-", { Size = UDim2.new(0, 34, 0, 34), MaxTextSize = 22, LayoutOrder = 2 })
 local crewLabel = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(0, 40, 0, 34), Font = UI.TitleFont, TextColor3 = C.Bone, TextScaled = true, Text = "4", LayoutOrder = 3 }, crewRow)
 local plusBtn = UI.RoundButton(crewRow, "+", { Size = UDim2.new(0, 34, 0, 34), MaxTextSize = 22, LayoutOrder = 4 })
 
-local continueBtn = UI.Button(createContent, "Continue", { Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 5, MaxTextSize = 17 })
+local continueBtn = UI.Button(createContent, "Continue", { Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 7, MaxTextSize = 17 })
 continueBtn.Visible = false
 
-local actionsRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), LayoutOrder = 6 }, createContent)
+local actionsRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), LayoutOrder = 8 }, createContent)
 new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, actionsRow)
 local openBtn = UI.Button(actionsRow, "Open Lobby", { Style = "Primary", Size = UDim2.new(0.5, 0, 1, 0), LayoutOrder = 1 })
 local cancelBtn = UI.Button(actionsRow, "Cancel", { Size = UDim2.new(0.38, 0, 1, 0), LayoutOrder = 2 })
@@ -131,6 +146,11 @@ refreshCreate = function()
 		b.BackgroundTransparency = (key == selectedMode) and 0 or 0.35
 	end
 	descLabel.Text = describe(selectedMode)
+	for id, b in pairs(diffButtons) do
+		b.BackgroundColor3 = (id == selectedDifficulty) and Color3.fromRGB(44, 70, 66) or Color3.fromRGB(18, 28, 30)
+		b.BackgroundTransparency = (id == selectedDifficulty) and 0 or 0.35
+	end
+	diffDesc.Text = Roster.DifficultyById[selectedDifficulty].blurb
 	crewLabel.Text = tostring(crewSize)
 	continueBtn.Visible = savedDayValue ~= nil
 	if savedDayValue then
@@ -152,7 +172,7 @@ continueBtn.Activated:Connect(function()
 end)
 openBtn.Activated:Connect(function()
 	if createDock then
-		createRemote:FireServer(createDock, selectedMode, crewSize, wantsContinue)
+		createRemote:FireServer(createDock, selectedMode, crewSize, wantsContinue, selectedDifficulty)
 	end
 	createDock = nil
 	createPanel.Visible = false
@@ -169,6 +189,7 @@ promptRemote.OnClientEvent:Connect(function(dockId, savedDay)
 	createDock = dockId
 	selectedMode = "Public"
 	crewSize = 4
+	selectedDifficulty = "Normal"
 	wantsContinue = false
 	savedDayValue = savedDay
 	dockLabel.Text = "Dock " .. dockId
@@ -191,7 +212,7 @@ local infoPanel, infoContent, infoTitle = UI.Panel(gui, {
 	Barnacles = 3,
 	ZIndex = 4,
 })
-local infoMode = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Font = UI.BodyFont, TextColor3 = C.Bone, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, infoContent)
+local infoMode = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Font = UI.BodyFont, TextColor3 = C.Bone, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, infoContent)
 local infoTimer = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 18), Size = UDim2.new(1, 0, 0, 24), Font = UI.TitleFont, TextColor3 = C.Gold, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, infoContent)
 local infoMembers = new("TextLabel", {
 	BackgroundTransparency = 1,
@@ -346,7 +367,7 @@ local function refreshHud()
 	end
 	local isOwner = info.ownerId == player.UserId
 	infoTitle.Text = string.format("Dock %d", info.dockId)
-	infoMode.Text = string.format("%s  -  %d / %d aboard", MODE_NAMES[info.mode] or info.mode, info.count, info.max)
+	infoMode.Text = string.format("%s  -  %d / %d  -  %s", MODE_NAMES[info.mode] or info.mode, info.count, info.max, info.difficulty or "Normal")
 	local names = {}
 	for _, member in ipairs(info.members) do
 		table.insert(names, member.name)

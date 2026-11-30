@@ -9,12 +9,14 @@ local rigs = {}
 
 local function setup(model)
 	if rigs[model] then return end
-	local data = { motors = {}, tentacles = {}, phase = math.random() * 6 }
+	local data = { motors = {}, tentacles = {}, spinners = {}, phase = math.random() * 6 }
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("Motor6D") then
 			data.motors[d.Name] = d
-			if string.sub(d.Name, 1, 8) == "Tentacle" then
+if string.sub(d.Name, 1, 8) == "Tentacle" then
 				table.insert(data.tentacles, d)
+			elseif string.sub(d.Name, 1, 4) == "Spin" then
+				table.insert(data.spinners, d)
 			end
 		end
 	end
@@ -62,9 +64,12 @@ RunService.RenderStepped:Connect(function()
 			pose(d.motors["Right Shoulder"], CFrame.Angles(swing * 0.8 + raise - breathe, 0, 0))
 			pose(d.motors["Neck"], CFrame.Angles(breathe * 2 - raise * 0.1, math.sin(t * 0.7 + d.phase) * 0.15, 0))
 
-			for i, motor in ipairs(d.tentacles) do
+for i, motor in ipairs(d.tentacles) do
 				local s = math.sin(t * 2 + d.phase + i * 0.7)
 				motor.Transform = CFrame.Angles(s * 0.28, 0, math.cos(t * 1.7 + i) * 0.18)
+			end
+			for _, motor in ipairs(d.spinners) do
+				motor.Transform = CFrame.Angles(t * 1.8, 0, 0)
 			end
 		end
 	end

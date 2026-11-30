@@ -32,18 +32,21 @@ Gather by day, defend by night, and keep the light on for passing ships.
 | `src/ReplicatedStorage/ModelBuilder.lua` | ReplicatedStorage | ModuleScript named `ModelBuilder` |
 | `src/ServerScriptService/PlayerGear.server.lua` | ServerScriptService | Script |
 | `src/StarterPlayerScripts/CreatureAnimator.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
+| `src/ReplicatedStorage/Weapons.lua`, `Races.lua`, `Roster.lua`, `Story.lua`, `MythBuilder.lua` | ReplicatedStorage | ModuleScripts with the same names |
+| `src/ServerScriptService/PlayerStats.server.lua`, `Loot.server.lua`, `SettingsSync.server.lua` | ServerScriptService | Scripts |
+| `src/StarterPlayerScripts/StoryCinematic`, `RaceReveal`, `LoreCard`, `Inventory`, `FastMode`, `ScreenFX` (.client.lua) | StarterPlayer > StarterPlayerScripts | LocalScripts |
 | `src/StarterPlayerScripts/BeamClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CraftUI.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/CombatClient.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 | `src/StarterPlayerScripts/HUD.client.lua` | StarterPlayer > StarterPlayerScripts | LocalScript |
 
-`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. `Config.lua`, `UITheme.lua` and `ModelBuilder.lua` are **ModuleScripts** that go in ReplicatedStorage (create these three first). Make one in Studio per file, name it the same, and paste the code.
+`*.server.lua` = a normal **Script**. `*.client.lua` = a **LocalScript**. The eight `.lua` files in `src/ReplicatedStorage` are **ModuleScripts** that go in ReplicatedStorage (create these first). Make one in Studio per file, name it the same, and paste the code.
 
 ## Setup checklist (first time on a PC)
 
 1. Open Roblox Studio > new Baseplate game.
 2. Lighting > set **Technology = Future** (a script can't change this).
-3. Create all 24 scripts (14 Scripts, 7 LocalScripts, 3 ModuleScripts) from the table above and paste each file's code.
+3. Create all 38 scripts (17 Scripts, 13 LocalScripts, 8 ModuleScripts) from the table above and paste each file's code.
 4. Press Play. You will see the port (hub) first. To test the survival game itself, set `DEV_FORCE_MODE = "Game"` at the top of `Config`. `Remotes` and `WorldSetup` automatically create the RemoteEvents, a placeholder lighthouse, lamp, spawns, ship path, dock and a placeholder `SeaCreature` enemy if they don't exist.
 5. Add resource nodes: make Parts for trees/scrap/berries. For each Part:
    - Tag Editor (View > Tag Editor): add the tag `Resource`
@@ -114,6 +117,37 @@ All UI shares one theme: rotted wood panels with double borders and rivets, rust
 ### Testing the lobby in Studio
 
 Use **Test > Clients and Servers** with 2 or more players. Docks, pads, invites and barriers work. The final teleport only works in the published game, so Studio shows "The ship could not sail" and retries.
+
+## Difficulty
+
+The host picks a difficulty when opening a lobby. **Difficulty never changes a boss's stats; it changes which bosses you face.**
+
+| Difficulty | Days 10-70 | Day 80 | Day 90 | Day 100 |
+|---|---|---|---|---|
+| Easy | Ordinary horrors | Umibozu | Hafgufa | The Kraken |
+| Normal | Ordinary horrors | The Hydra | Charybdis and Scylla (together) | The Leviathan |
+| Hard | Ordinary horrors | Jormungandr | Cthulhu | Poseidon |
+| Titanic | All ten legends, one every ten days: Umibozu, Hafgufa, Kraken, Hydra, Charybdis and Scylla, Leviathan, Jormungandr, Cthulhu, Tiamat, Poseidon (final) | | | |
+
+Sea Serpent was replaced by Jormungandr (it was too close to the Leviathan and Loch Ness). Tiamat was added as the tenth legend.
+Ordinary bosses: Drowned Warden, Tide Hag, Wreck Colossus, Bone Admiral, Brine Mother, Reef Tyrant, The Anchorite.
+Before every boss night a riddle about the creature is shown, so players can guess what is coming.
+
+## Enemies
+
+Waves mix more creatures as the days pass: Drowned, Ghost Pirates (day 3), Crocodiles (6), Sharks (10), Sirens whose song slows you (14), Mermaids (16), tanky Dinosaurs (24) and Whales (40).
+
+## Races and weapons
+
+Everyone rolls a race at the start of a run: Common 45%, Uncommon 28%, Epic 16%, Mythical 7.5%, Legendary 3%, Godly 0.5%.
+Common races give small buffs (a little speed, damage, health, faster ship lighting, more gathering). Mythical races come from myth figures and start with their weapon (Perseus, Cu Chulainn, Beowulf, Sigurd, Atalanta). Legendary races carry the weapons of the great legends (Excalibur, Durandal, Kusanagi, Caladbolg). Godly races carry god weapons (Mjolnir, Gungnir, Bident of Hades).
+Weapons are balanced: a Godly weapon hits about twice as hard as a Common one, nothing more. Bosses drop weapons, and Poseidon always drops his Trident. Open **Gear** (top right) to equip.
+
+## Story, lore and shaders
+
+- The opening story is a short cinematic that is different for every group size from 1 to 8 players (Skip button included).
+- **Faster shaders** (Settings, or the button in game) turns off shadows, post effects, fog bands, decorative lights, particles and UI animation for a much better frame rate on weak devices.
+- Textures: everything uses Roblox's built-in materials, particles and lighting. Painted decals and custom textures need images uploaded to Roblox, so they can be added later by whoever has the artwork.
 
 ## Saving
 

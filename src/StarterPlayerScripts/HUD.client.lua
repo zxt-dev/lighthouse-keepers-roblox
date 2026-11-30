@@ -128,6 +128,15 @@ local function refresh()
 	elseif phase == "Night" then
 		info.Text = string.format("Night %d / %d", night, total)
 		sub.Text = string.format("Things left in the water: %d", workspace:GetAttribute("Enemies") or 0)
+	elseif phase == "Story" then
+		info.Text = "The Letter"
+		sub.Text = "Tap Skip to jump ahead."
+	elseif phase == "Race" then
+		info.Text = "Your Blood"
+		sub.Text = "The sea decides what you are."
+	elseif phase == "Lore" then
+		info.Text = "Something stirs below"
+		sub.Text = "A legend is about to rise."
 	elseif phase == "Rescue" then
 		info.Text = "The rescue ship has come"
 		sub.Text = string.format("Reach the dock: %ds", workspace:GetAttribute("Timer") or 0)
@@ -165,4 +174,16 @@ leaveBtn.Activated:Connect(function()
 			leaveBtn.Text = "Return to Port"
 		end
 	end)
+end)
+
+-- ===== Shaders toggle =====
+local fastRemote = ReplicatedStorage:WaitForChild("SetFastMode")
+local shaderBtn = UI.Button(leaveGui, "Shaders: Rich", { Style = "Primary", Size = UDim2.new(0, 160, 0, 32), Position = UDim2.new(0, 10, 0, 46), MaxTextSize = 18 })
+local function refreshShader()
+	shaderBtn.Text = (player:GetAttribute("FastMode") == true) and "Shaders: Faster" or "Shaders: Rich"
+end
+player:GetAttributeChangedSignal("FastMode"):Connect(refreshShader)
+refreshShader()
+shaderBtn.Activated:Connect(function()
+	fastRemote:FireServer(not (player:GetAttribute("FastMode") == true))
 end)

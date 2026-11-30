@@ -15,6 +15,7 @@ while not workspace.CurrentCamera do
 end
 local camera = workspace.CurrentCamera
 local setPrefRemote = ReplicatedStorage:WaitForChild("SetInvitePref")
+local fastRemote = ReplicatedStorage:WaitForChild("SetFastMode")
 
 local started = false
 local prefOverride = nil
@@ -238,6 +239,17 @@ pages.settings = function()
 			openPage("settings")
 		end)
 	end
+
+	addHeading("Faster shaders")
+	addLabel("Turns off shadows, fog and extra lights. Much better frame rate on weak phones.")
+	order += 1
+	local fastOn = player:GetAttribute("FastMode") == true
+	local fastBtn = UI.Button(scroll, fastOn and "Faster shaders: ON" or "Faster shaders: OFF", { Style = "Primary", Size = UDim2.new(1, 0, 0, 40), LayoutOrder = order, MaxTextSize = 20 })
+	fastBtn.Activated:Connect(function()
+		fastRemote:FireServer(not (player:GetAttribute("FastMode") == true))
+		task.wait(0.3)
+		openPage("settings")
+	end)
 end
 
 openPage = function(name)

@@ -5,6 +5,9 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
 local UI = {}
+UI.Fast = false
+UI._tweens = {}
+UI._fogs = {}
 
 local function pickFont(name, fallback)
 	local ok, font = pcall(function()
@@ -57,7 +60,11 @@ end
 local function sway(inst, amount, seconds)
 	local base = inst.Rotation
 	inst.Rotation = base - amount
-	TweenService:Create(inst, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = base + amount }):Play()
+local tw = TweenService:Create(inst, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = base + amount })
+	table.insert(UI._tweens, tw)
+	if not UI.Fast then
+		tw:Play()
+	end
 end
 
 -- ---------- decorations ----------
@@ -205,7 +212,8 @@ end
 
 -- Slow drifting sea fog
 function UI.Fog(parent, count)
-	local holder = new("Frame", { Name = "Fog", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), ClipsDescendants = true }, parent)
+	local holder = new("Frame", { Name = "Fog", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), ClipsDescendants = true, Visible = not UI.Fast }, parent)
+	table.insert(UI._fogs, holder)
 	for i = 1, count or 3 do
 		local y = 0.12 + 0.28 * (i - 1)
 		local band = new("Frame", {
@@ -222,7 +230,11 @@ function UI.Fog(parent, count)
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}, band)
-		TweenService:Create(band, TweenInfo.new(28 + i * 9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0, 0, y, 0) }):Play()
+local tw = TweenService:Create(band, TweenInfo.new(28 + i * 9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0, 0, y, 0) })
+		table.insert(UI._tweens, tw)
+		if not UI.Fast then
+			tw:Play()
+		end
 	end
 	return holder
 end
@@ -298,6 +310,9 @@ function UI.Anchor3D(parent, props)
 	conn = RunService.RenderStepped:Connect(function()
 		if not vp.Parent then
 			conn:Disconnect()
+			return
+		end
+		if UI.Fast then
 			return
 		end
 		local t = os.clock() - t0
@@ -564,6 +579,25 @@ function UI.Bar(parent, opts)
 		end
 	end
 	return bar
+end
+
+-- pause or resume every looping UI animation (algae, chains, fog) and the spinning anchor
+function UI.SetFast(on)
+	UI.Fast = on
+	for _, tw in ipairs(UI._tweens) do
+		pcall(function()
+			if on then
+				tw:Pause()
+			else
+				tw:Play()
+			end
+		end)
+	end
+	for _, f in ipairs(UI._fogs) do
+		if f.Parent then
+			f.Visible = not on
+		end
+	end
 end
 
 return UI
