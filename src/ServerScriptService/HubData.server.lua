@@ -52,7 +52,11 @@ setPrefRemote.OnServerEvent:Connect(function(player, pref)
 	if not player:GetAttribute("HubLoaded") then return end
 	task.spawn(function()
 		pcall(function()
-			settingsStore:SetAsync("hub_" .. player.UserId, { InvitePref = pref })
+settingsStore:UpdateAsync("hub_" .. player.UserId, function(old)
+				old = type(old) == "table" and old or {}
+				old.InvitePref = pref
+				return old
+			end)
 		end)
 	end)
 end)

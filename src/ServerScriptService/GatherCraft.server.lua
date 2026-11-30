@@ -5,6 +5,7 @@ if Config.Mode ~= "Game" then return end
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local Races = require(ReplicatedStorage:WaitForChild("Races"))
 
 local craftEvent = ReplicatedStorage:WaitForChild("Craft")
 local lighthouseHealth = workspace:WaitForChild("Lighthouse"):WaitForChild("Health")
@@ -67,7 +68,7 @@ local function setupNode(node)
 
 	prompt.Triggered:Connect(function(player)
 		local kind = node:GetAttribute("ResourceType")
-		local amount = node:GetAttribute("Amount") or 1
+		local amount = (node:GetAttribute("Amount") or 1) + Races.StatsFor(player:GetAttribute("Race")).gather
 		if not kind or not player:GetAttribute(kind) then return end
 
 		player:SetAttribute(kind, player:GetAttribute(kind) + amount)

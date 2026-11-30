@@ -5,6 +5,7 @@ if Config.Mode ~= "Game" then return end
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ModelBuilder = require(ReplicatedStorage:WaitForChild("ModelBuilder"))
+local MythBuilder = require(ReplicatedStorage:WaitForChild("MythBuilder"))
 
 -- clear template leftovers
 local baseplate = workspace:FindFirstChild("Baseplate")
@@ -132,13 +133,26 @@ dockLight.Range = 40
 dockLight.Color = Color3.fromRGB(255, 170, 90)
 dockLight.Parent = dockLamp
 
--- enemy templates
+-- enemy templates: every enemy type, the seven ordinary bosses, and the ten legends
 local creature = ModelBuilder.SeaCreature()
 creature.Parent = ServerStorage
+
+local enemies = Instance.new("Folder")
+enemies.Name = "Enemies"
+for _, kind in ipairs(MythBuilder.EnemyKinds) do
+	local model = MythBuilder.Enemy(kind)
+	model.Name = kind
+	model.Parent = enemies
+end
+enemies.Parent = ServerStorage
+
 local bosses = Instance.new("Folder")
 bosses.Name = "Bosses"
-for tier = 1, 10 do
+for tier = 1, 7 do
 	ModelBuilder.Boss(tier).Parent = bosses
+end
+for id in pairs(MythBuilder.BossBuilders) do
+	MythBuilder.Boss(id).Parent = bosses
 end
 bosses.Parent = ServerStorage
 

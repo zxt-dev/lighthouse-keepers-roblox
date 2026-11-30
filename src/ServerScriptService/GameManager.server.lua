@@ -9,12 +9,17 @@ local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ModelBuilder = require(ReplicatedStorage:WaitForChild("ModelBuilder"))
+local Roster = require(ReplicatedStorage:WaitForChild("Roster"))
+local Races = require(ReplicatedStorage:WaitForChild("Races"))
+local Story = require(ReplicatedStorage:WaitForChild("Story"))
 
 -- SETTINGS
 local TOTAL_DAYS = 100
 local BOSS_EVERY = 10
 local DAY_LENGTH = 60
-local INTRO_TIME = 10
+local INTRO_TIME = 8
+local RACE_TIME = 14
+local LORE_TIME = 12
 local RESCUE_TIME = 60
 local SHIP_TRAVEL = 45
 local SHIP_LIGHT_RANGE = 400
@@ -32,10 +37,14 @@ local shipPath = workspace:WaitForChild("ShipPath")
 local dock = workspace:WaitForChild("Dock")
 local template = ServerStorage:WaitForChild("SeaCreature")
 local bossFolder = ServerStorage:WaitForChild("Bosses")
+local enemyFolder = ServerStorage:WaitForChild("Enemies")
 
 local alive = 0
 local pendingShips = 0
 local currentOpts = { health = 50, damage = 10, lhDamage = 5 }
+local currentDay = 1
+local bossesAlive = 0
+local rng = Random.new()
 
 local function flatDistance(a, b)
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
@@ -65,6 +74,13 @@ if not minionEvent then
 	minionEvent.Parent = ServerStorage
 end
 
+local defeatedEvent = ServerStorage:FindFirstChild("BossDefeated")
+if not defeatedEvent then
+	defeatedEvent = Instance.new("BindableEvent")
+	defeatedEvent.Name = "BossDefeated"
+	defeatedEvent.Parent = ServerStorage
+end
+
 -- On-screen notices
 local noticeId = 0
 local function notice(text)
@@ -92,6 +108,7 @@ local function spawnEnemy(opts)
 	if opts.scale then enemy:ScaleTo(opts.scale) end
 	enemy:PivotTo(point.CFrame + Vector3.new(0, 8, 0))
 	enemy:SetAttribute("Boss", opts.isBoss or false)
+	enemy:SetAttribute("BossId", opts.bossId)
 	enemy.Parent = workspace
 	CollectionService:AddTag(enemy, "Enemy")
 
@@ -100,13 +117,23 @@ local function spawnEnemy(opts)
 	hum.MaxHealth = opts.health
 	hum.Health = opts.health
 	alive += 1
+	if opts.isBoss then
+		bossesAlive += 1
+	end
+	if opts.speed then
+		hum.WalkSpeed = opts.speed
+	end
 
-	local reach = opts.isBoss and 13 or 7
+	local reach = opts.reach or (opts.isBoss and 13 or 7)
 
 	hum.Died:Connect(function()
 		alive -= 1
-		if opts.isBoss then
-			bossReward()
+if opts.isBoss then
+			bossesAlive -= 1
+			defeatedEvent:Fire(opts.bossId, bossesAlive <= 0)
+			if bossesAlive <= 0 then
+				bossReward()
+			end
 		end
 		for _, d in ipairs(enemy:GetDescendants()) do
 			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
@@ -140,6 +167,16 @@ local function spawnEnemy(opts)
 
 			hum:MoveTo(targetPos)
 
+			if opts.aura == "song" then
+				for _, p in ipairs(Players:GetPlayers()) do
+					local c = p.Character
+					local r = c and c:FindFirstChild("HumanoidRootPart")
+					if r and (r.Position - root.Position).Magnitude < 32 then
+						p:SetAttribute("SlowUntil", workspace:GetServerTimeNow() + 1.2)
+					end
+				end
+			end
+
 			if nearestHum and nearestDist < reach then
 				enemy:SetAttribute("AttackAt", workspace:GetServerTimeNow())
 				task.wait(0.35)
@@ -159,9 +196,24 @@ local function spawnEnemy(opts)
 	end)
 end
 
-minionEvent.Event:Connect(function(n)
+local function enemyOpts(kind, day)
+	local def = Roster.Enemies[kind] or Roster.Enemies.Drowned
+	local healthMult = 1 + day * 0.04
+	local damage = 10 + math.floor(day / 10) * 2
+	return {
+		template = enemyFolder:FindFirstChild(kind) or template,
+		health = 50 * healthMult * def.health,
+		damage = damage * def.damage,
+		lhDamage = 5 * def.damage,
+		speed = def.speed,
+		scale = def.scale,
+		aura = def.aura,
+	}
+end
+
+minionEvent.Event:Connect(function(n, kind)
 	for _ = 1, math.clamp(n or 3, 1, 12) do
-		spawnEnemy(currentOpts)
+		spawnEnemy(enemyOpts(kind or "Drowned", currentDay))
 		task.wait(0.5)
 	end
 end)
@@ -212,7 +264,14 @@ local function runShip()
 			if toShip.Magnitude <= SHIP_LIGHT_RANGE then
 				local look = lamp.CFrame.LookVector
 				local angle = math.deg(math.acos(math.clamp(look:Dot(toShip.Unit), -1, 1)))
-				if angle <= SHIP_LIGHT_ANGLE then litTicks += 1 end
+if angle <= SHIP_LIGHT_ANGLE then
+					local bonus = 0
+					local operator = Players:GetPlayerByUserId(lamp:GetAttribute("OperatorId") or 0)
+					if operator then
+						bonus = Races.StatsFor(operator:GetAttribute("Race")).lamp
+					end
+					litTicks += 1 + bonus
+				end
 			end
 		end
 	end
@@ -230,6 +289,7 @@ end
 repeat task.wait(0.5) until workspace:GetAttribute("SaveReady")
 repeat task.wait(0.5) until #Players:GetPlayers() >= 1
 local startDay = workspace:GetAttribute("StartDay") or 1
+local difficulty = workspace:GetAttribute("Difficulty") or "Normal"
 
 workspace:SetAttribute("TotalNights", TOTAL_DAYS)
 workspace:SetAttribute("Night", startDay)
@@ -244,6 +304,36 @@ task.spawn(function()
 	end
 end)
 
+local function allLoaded()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if not p:GetAttribute("DataLoaded") then return false end
+	end
+	return true
+end
+local loadDeadline = os.clock() + 20
+repeat task.wait(0.5) until allLoaded() or os.clock() > loadDeadline
+
+-- the opening story, different for every group size
+if startDay == 1 then
+	local count = #Players:GetPlayers()
+	workspace:SetAttribute("StoryCount", count)
+	workspace:SetAttribute("Phase", "Story")
+	task.wait(Story.Duration(count))
+end
+
+-- everyone without a race rolls one now
+local rolled = false
+for _, p in ipairs(Players:GetPlayers()) do
+	if not p:GetAttribute("Race") then
+		Races.Assign(p)
+		rolled = true
+	end
+end
+if rolled then
+	workspace:SetAttribute("Phase", "Race")
+	task.wait(RACE_TIME)
+end
+
 if startDay == 1 then
 	workspace:SetAttribute("Phase", "Intro")
 	task.wait(INTRO_TIME)
@@ -252,6 +342,7 @@ end
 local won = true
 
 for day = startDay, TOTAL_DAYS do
+	currentDay = day
 	workspace:SetAttribute("Night", day)
 	workspace:SetAttribute("Phase", "Day")
 	TweenService:Create(Lighting, TweenInfo.new(5), { ClockTime = 15 }):Play()
@@ -260,17 +351,26 @@ for day = startDay, TOTAL_DAYS do
 		workspace:SetAttribute("Timer", t)
 		task.wait(1)
 	end
-	workspace:SetAttribute("Timer", 0)
+workspace:SetAttribute("Timer", 0)
+
+	local fightIds, fightGroup = Roster.GetFight(difficulty, day)
+	if fightIds then
+		local first = Roster.Bosses[fightIds[1]]
+		workspace:SetAttribute("LoreTitle", "???")
+		workspace:SetAttribute("LoreText", (fightGroup and fightGroup.riddle) or first.riddle)
+		workspace:SetAttribute("Phase", "Lore")
+		task.wait(LORE_TIME)
+	end
 
 	workspace:SetAttribute("Phase", "Night")
 	TweenService:Create(Lighting, TweenInfo.new(5), { ClockTime = 0 }):Play()
 
-	local isBoss = day % BOSS_EVERY == 0
+	local isBoss = fightIds ~= nil
 	local healthMult = 1 + day * 0.04
 	local damage = 10 + math.floor(day / 10) * 2
 	local count = math.min(4 + math.floor(day * 0.4), 30) + #Players:GetPlayers() * 2
 	if isBoss then count = math.floor(count / 2) end
-	currentOpts = { health = 50 * healthMult, damage = damage, lhDamage = 5 }
+	currentOpts = enemyOpts("Drowned", day)
 
 	-- ships
 	local shipCount = 1 + math.floor(day / 25)
@@ -279,24 +379,31 @@ for day = startDay, TOTAL_DAYS do
 		task.delay(8 + (i - 1) * 30, runShip)
 	end
 
-	-- boss
-	if isBoss then
-		notice("A boss rises from the sea!")
-		local bossTemplate = bossFolder:FindFirstChild("Boss_" .. day)
-		spawnEnemy({
-			template = bossTemplate,
-			scale = if bossTemplate then nil else 2.5,
-			health = 1500 + day * 60,
-			damage = damage * 2.5,
-			lhDamage = 30,
-			isBoss = true,
-		})
+	-- boss fight
+	if fightIds then
+		local names = {}
+		for _, id in ipairs(fightIds) do
+			local def = Roster.Bosses[id]
+			table.insert(names, def.name)
+			spawnEnemy({
+				template = bossFolder:FindFirstChild(def.model) or bossFolder:FindFirstChild("Boss_10"),
+				scale = (def.scale ~= 1) and def.scale or nil,
+				health = def.health,
+				damage = def.damage,
+				lhDamage = math.floor(def.damage * 0.6),
+				speed = def.speed,
+				reach = def.reach,
+				isBoss = true,
+				bossId = id,
+			})
+		end
+		notice(table.concat(names, " and ") .. ((#names > 1) and " rise" or " rises") .. " from the sea!")
 	end
 
 	-- normal enemies
 	for _ = 1, count do
 		if lighthouseHealth.Value <= 0 then break end
-		spawnEnemy(currentOpts)
+spawnEnemy(enemyOpts(Roster.PickEnemy(day, rng), day))
 		task.wait(2)
 	end
 

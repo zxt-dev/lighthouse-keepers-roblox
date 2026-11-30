@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 if Config.Mode ~= "Hub" then return end
 
 local runStore = DataStoreService:GetDataStore("RunData_v1")
+local Roster = require(ReplicatedStorage:WaitForChild("Roster"))
 
 local promptRemote = ReplicatedStorage:WaitForChild("LobbyPrompt")
 local createRemote = ReplicatedStorage:WaitForChild("LobbyCreate")
@@ -95,6 +96,7 @@ local function snapshot(lobby)
 		count = lobby.count,
 		startAt = lobby.startAt,
 		continueRun = lobby.continueRun,
+		difficulty = lobby.difficulty,
 		members = members,
 	}
 end
@@ -203,6 +205,7 @@ local function startLobby(lobby)
 			max = lobby.max,
 			ownerId = lobby.owner.UserId,
 			continueRun = lobby.continueRun,
+		difficulty = lobby.difficulty,
 		})
 		TeleportService:TeleportAsync(game.PlaceId, list, opts)
 	end)
@@ -232,7 +235,7 @@ local function runLobby(lobby)
 	end
 end
 
-local function createLobby(owner, dockId, mode, maxPlayers, continueRun)
+local function createLobby(owner, dockId, mode, maxPlayers, continueRun, difficulty)
 	if lobbies[dockId] or playerLobby[owner] then return end
 	local lobby = {
 		id = nextId,
@@ -245,7 +248,8 @@ local function createLobby(owner, dockId, mode, maxPlayers, continueRun)
 		invites = {},
 		started = false,
 		closed = false,
-		continueRun = continueRun,
+continueRun = continueRun,
+		difficulty = difficulty,
 		startAt = now() + Config.COUNTDOWN[mode],
 	}
 	nextId += 1
@@ -340,14 +344,17 @@ for i, dock in ipairs(docks) do
 end
 
 -- remotes
-createRemote.OnServerEvent:Connect(function(player, dockId, mode, maxPlayers, wantsContinue)
+createRemote.OnServerEvent:Connect(function(player, dockId, mode, maxPlayers, wantsContinue, difficulty)
 	if type(dockId) ~= "number" or pendingDock[player] ~= dockId then return end
 	if mode ~= "Public" and mode ~= "Friends" and mode ~= "Invite" then return end
 	maxPlayers = math.clamp(math.floor(tonumber(maxPlayers) or 4), 1, Config.MAX_PLAYERS)
 	local info = pendingInfo[player]
 	local continueRun = wantsContinue == true and info ~= nil and info.savedDay ~= nil
 	clearPending(player)
-	createLobby(player, dockId, mode, maxPlayers, continueRun)
+	if not Roster.DifficultyById[difficulty] then
+		difficulty = "Normal"
+	end
+	createLobby(player, dockId, mode, maxPlayers, continueRun, difficulty)
 end)
 
 leaveRemote.OnServerEvent:Connect(function(player)
