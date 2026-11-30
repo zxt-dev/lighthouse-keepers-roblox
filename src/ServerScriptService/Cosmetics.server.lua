@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Cosmetic-only purchases (no gameplay advantage). Beam colors.
 -- 1) Create Game Passes in the Roblox Creator Dashboard.  2) Paste their IDs below (0 = not set).
 local MarketplaceService = game:GetService("MarketplaceService")

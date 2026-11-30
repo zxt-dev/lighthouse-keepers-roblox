@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Main game loop: days, nights, bosses, ships, rescue.
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")

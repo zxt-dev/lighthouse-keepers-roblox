@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Aims the lamp beam while you operate it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

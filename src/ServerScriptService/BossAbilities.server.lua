@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Special attacks for bosses (every 10th day).
 -- Slam: red circle on the ground, dodge roll out of it.
 -- Summon: calls minions.  Rush: speed burst.  Fog: heavy fog cuts visibility.

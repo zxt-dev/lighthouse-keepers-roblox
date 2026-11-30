@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Dark Souls style look. Set Lighting > Technology = Future in Studio first.
 local Lighting = game:GetService("Lighting")
 

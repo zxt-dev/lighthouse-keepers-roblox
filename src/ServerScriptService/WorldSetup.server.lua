@@ -1,3 +1,6 @@
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
 -- Creates placeholder objects if you haven't made them yet.
 -- Replace them with real models later (keep the same names).
 local ServerStorage = game:GetService("ServerStorage")
