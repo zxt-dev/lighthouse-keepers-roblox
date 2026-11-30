@@ -1,18 +1,24 @@
--- Saving.
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
+-- Saving (game server).
 -- Per player: best day reached, number of escapes.
--- Per run (PRIVATE / reserved servers only): current day, lighthouse health, everyone's resources.
+-- Per run: current day, lighthouse health and everyone's resources, keyed by the lobby OWNER.
+-- When the owner opens a lobby at the port they can choose to continue their saved run.
 -- To test in Studio: Game Settings > Security > Enable Studio Access to API Services.
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local TeleportService = game:GetService("TeleportService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local playerStore = DataStoreService:GetDataStore("PlayerData_v1")
 local runStore = DataStoreService:GetDataStore("RunData_v1")
 
 local lighthouseHealth = workspace:WaitForChild("Lighthouse"):WaitForChild("Health")
+local returnRemote = ReplicatedStorage:WaitForChild("ReturnToHub")
 
-local persistent = game.PrivateServerId ~= ""
-local runKey = "run_" .. game.PrivateServerId
+local persistent = false
+local runKey = nil
 local runData = { day = 1, health = lighthouseHealth.Value, inv = {} }
 local ended = false
 
@@ -38,20 +44,6 @@ local function safeSet(store, key, value)
 	return false
 end
 
--- Load the saved run (if any) before the game loop starts
-if persistent then
-	local ok, data = safeGet(runStore, runKey)
-	if ok and type(data) == "table" then
-		runData = data
-		runData.inv = runData.inv or {}
-		if runData.health and runData.health > 0 then
-			lighthouseHealth.Value = runData.health
-		end
-	end
-end
-workspace:SetAttribute("StartDay", runData.day or 1)
-workspace:SetAttribute("SaveReady", true)
-
 local function snapshotInv(player)
 	return {
 		Wood = player:GetAttribute("Wood") or 0,
@@ -61,6 +53,10 @@ local function snapshotInv(player)
 end
 
 local function loadPlayer(player)
+	if player:GetAttribute("DataLoading") then return end
+	player:SetAttribute("DataLoading", true)
+	repeat task.wait(0.2) until workspace:GetAttribute("SaveReady")
+
 	local ok, data = safeGet(playerStore, "player_" .. player.UserId)
 	if not ok or type(data) ~= "table" then data = {} end
 	player:SetAttribute("BestDay", data.BestDay or 0)
@@ -106,6 +102,29 @@ for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(loadPlayer, p)
 end
 
+-- Learn who owns this run from the first player's teleport data (sent by the port)
+task.spawn(function()
+	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	local joinData = first:GetJoinData()
+	local td = joinData and joinData.TeleportData
+	if type(td) == "table" and td.ownerId then
+		persistent = true
+		runKey = "run_owner_" .. tostring(td.ownerId)
+		if td.continueRun then
+			local ok, data = safeGet(runStore, runKey)
+			if ok and type(data) == "table" then
+				runData = data
+				runData.inv = runData.inv or {}
+				if runData.health and runData.health > 0 then
+					lighthouseHealth.Value = runData.health
+				end
+			end
+		end
+	end
+	workspace:SetAttribute("StartDay", runData.day or 1)
+	workspace:SetAttribute("SaveReady", true)
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	if player:GetAttribute("DataLoaded") then
 		runData.inv[tostring(player.UserId)] = snapshotInv(player)
@@ -123,7 +142,14 @@ task.spawn(function()
 	end
 end)
 
--- Run finished (win or lose): record stats, clear the saved run, send everyone to a fresh server
+-- "Return to Port" button
+returnRemote.OnServerEvent:Connect(function(player)
+	pcall(function()
+		TeleportService:TeleportAsync(game.PlaceId, { player })
+	end)
+end)
+
+-- Run finished (win or lose): record stats, clear the saved run, send everyone back to the port
 workspace:GetAttributeChangedSignal("Phase"):Connect(function()
 	local phase = workspace:GetAttribute("Phase")
 	if phase ~= "Victory" and phase ~= "GameOver" then return end
