@@ -2,7 +2,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
 <External>null</External>
 <External>nil</External>
-<Item class="Workspace" referent="RBX42"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="Lighting" referent="RBX43"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item><Item class="ReplicatedStorage" referent="RBX44"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Shared settings for hub and game.
+<Item class="Workspace" referent="RBX40"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="Lighting" referent="RBX41"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item><Item class="ReplicatedStorage" referent="RBX42"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Shared settings for hub and game.
 -- Make a ModuleScript in ReplicatedStorage named "Config" and paste this in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -2315,7 +2315,7 @@ end
 M.EnemyKinds = { "Drowned", "GhostPirate", "Crocodile", "Shark", "Siren", "Mermaid", "Dinosaur", "Whale" }
 
 return M
-]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX45"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX9"><Properties><string name="Name">Remotes</string><bool name="Disabled">false</bool><token name="RunContext">0</token><ProtectedString name="Source"><![CDATA[require(game:GetService("ReplicatedStorage"):WaitForChild("Config")) -- sets the hub/game mode early
+]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX43"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX9"><Properties><string name="Name">Remotes</string><bool name="Disabled">false</bool><token name="RunContext">0</token><ProtectedString name="Source"><![CDATA[require(game:GetService("ReplicatedStorage"):WaitForChild("Config")) -- sets the hub/game mode early
 
 -- Creates all RemoteEvents the game needs (if missing)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5171,7 +5171,89 @@ remote.OnServerEvent:Connect(function(player, on)
 		end)
 	end)
 end)
-]]></ProtectedString></Properties></Item></Item><Item class="ServerStorage" referent="RBX46"><Properties><string name="Name">ServerStorage</string></Properties></Item><Item class="StarterPlayer" referent="RBX41"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX39"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX26"><Properties><string name="Name">BeamClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX26"><Properties><string name="Name">BossSkins</string><bool name="Disabled">false</bool><token name="RunContext">0</token><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+if Config.Mode ~= "Game" then return end
+
+-- Drop a generated model onto a boss. No code needed.
+-- 1. In ServerStorage make a Folder named "Skins".
+-- 2. Put your imported MeshPart (or Model) inside it and name it exactly like the boss:
+--      poseidon, kraken, cthulhu, leviathan, tiamat, jormungandr, hydra, scylla, charybdis, hafgufa, umibozu
+--      or Boss_10 ... Boss_70 for the ordinary bosses.
+-- 3. Optional attributes on the skin: TargetHeight (studs, default 20), YawOffset (degrees, default 0; use 180 if it faces backwards).
+-- The built boss keeps its rig, abilities and animation; your model is welded on top and the built look is hidden.
+local ServerStorage = game:GetService("ServerStorage")
+
+local skins = ServerStorage:FindFirstChild("Skins")
+if not skins then return end
+local bosses = ServerStorage:WaitForChild("Bosses")
+
+local function applySkin(skin)
+	local boss = bosses:FindFirstChild(skin.Name)
+	local torso = boss and boss:FindFirstChild("Torso")
+	if not torso then
+		warn("BossSkins: no boss named " .. skin.Name)
+		return
+	end
+
+	local height = skin:GetAttribute("TargetHeight") or 20
+	local yaw = math.rad(skin:GetAttribute("YawOffset") or 0)
+	local clone = skin:Clone()
+
+	-- scale to the wanted height
+	local current
+	if clone:IsA("Model") then
+		current = clone:GetExtentsSize().Y
+		clone:ScaleTo(clone:GetScale() * height / math.max(current, 0.01))
+	else
+		current = clone.Size.Y
+		clone.Size = clone.Size * (height / math.max(current, 0.01))
+	end
+
+	-- hide the built look, keep the rig and the invisible root
+	for _, d in ipairs(boss:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			d.Transparency = 1
+		end
+	end
+
+	-- the rig stands 4.1 studs above the ground at the torso centre
+	local target = torso.CFrame * CFrame.new(0, -4.1 + height / 2, 0) * CFrame.Angles(0, yaw, 0)
+	if clone:IsA("Model") then
+		clone:PivotTo(target)
+	else
+		clone.CFrame = target
+	end
+	clone.Parent = boss
+
+	local parts = {}
+	if clone:IsA("BasePart") then
+		table.insert(parts, clone)
+	end
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+		p.CanCollide = false
+		p.Massless = true
+		local weld = Instance.new("Weld")
+		weld.Name = "SkinWeld"
+		weld.Part0 = torso
+		weld.Part1 = p
+		weld.C0 = torso.CFrame:ToObjectSpace(p.CFrame)
+		weld.Parent = p
+	end
+end
+
+for _, skin in ipairs(skins:GetChildren()) do
+	local ok, err = pcall(applySkin, skin)
+	if not ok then
+		warn("BossSkins failed for " .. skin.Name .. ": " .. tostring(err))
+	end
+end
+]]></ProtectedString></Properties></Item></Item><Item class="ServerStorage" referent="RBX44"><Properties><string name="Name">ServerStorage</string></Properties></Item><Item class="StarterPlayer" referent="RBX47"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX45"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX27"><Properties><string name="Name">BeamClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Aims the lamp beam while you operate it.
@@ -5196,7 +5278,7 @@ RunService.RenderStepped:Connect(function()
 		aimEvent:FireServer(mouse.Hit.Position)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX27"><Properties><string name="Name">CraftUI</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Supplies panel: resource counts and craft buttons.
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX28"><Properties><string name="Name">CraftUI</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Supplies panel: resource counts and craft buttons.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -5254,7 +5336,7 @@ for _, name in ipairs({ "Wood", "Scrap", "Food" }) do
 	player:GetAttributeChangedSignal(name):Connect(refresh)
 end
 refresh()
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX28"><Properties><string name="Name">CombatClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">CombatClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Health and stamina bars, Attack and Dodge buttons (mobile) and keys (PC), sword swing.
@@ -5337,7 +5419,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		dodgeEvent:FireServer()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">HUD</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Game HUD: day/night, the light's health, notices, end screen and "Return to Port".
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX30"><Properties><string name="Name">HUD</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Game HUD: day/night, the light's health, notices, end screen and "Return to Port".
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -5526,7 +5608,7 @@ refreshShader()
 shaderBtn.Activated:Connect(function()
 	fastRemote:FireServer(not (player:GetAttribute("FastMode") == true))
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX30"><Properties><string name="Name">MainMenu</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Main menu: moody intro page with Play, How to Play, Updates, Stats, Settings, Credits.
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX31"><Properties><string name="Name">MainMenu</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Main menu: moody intro page with Play, How to Play, Updates, Stats, Settings, Credits.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -5824,7 +5906,7 @@ player.CharacterAdded:Connect(function(char)
 		camera.CameraSubject = char:WaitForChild("Humanoid")
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX31"><Properties><string name="Name">LobbyClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Lobby UI: create-lobby panel, lobby info, Leave / Set Sail / Invite buttons, invite list and invite popups.
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX32"><Properties><string name="Name">LobbyClient</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Lobby UI: create-lobby panel, lobby info, Leave / Set Sail / Invite buttons, invite list and invite popups.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -6265,7 +6347,7 @@ receivedRemote.OnClientEvent:Connect(function(data)
 		end
 	end)
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX32"><Properties><string name="Name">CreatureAnimator</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX33"><Properties><string name="Name">CreatureAnimator</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Animates enemy and boss joints on each player's own screen (walking, breathing, attacks, tentacles).
@@ -6341,7 +6423,7 @@ for i, motor in ipairs(d.tentacles) do
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX33"><Properties><string name="Name">StoryCinematic</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX34"><Properties><string name="Name">StoryCinematic</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- The opening story: slow camera shots over the island with subtitles. It changes with the group size.
@@ -6471,7 +6553,7 @@ end)
 if workspace:GetAttribute("Phase") == "Story" then
 	task.spawn(play)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX34"><Properties><string name="Name">RaceReveal</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX35"><Properties><string name="Name">RaceReveal</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- The race roll: a slot-machine reel that lands on your blood.
@@ -6546,7 +6628,7 @@ end)
 if workspace:GetAttribute("Phase") == "Race" then
 	task.spawn(show)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX35"><Properties><string name="Name">LoreCard</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX36"><Properties><string name="Name">LoreCard</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Before each boss fight: a riddle about the creature that is coming. Can you guess it?
@@ -6603,7 +6685,7 @@ workspace:GetAttributeChangedSignal("Phase"):Connect(function()
 		hide()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX36"><Properties><string name="Name">Inventory</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX37"><Properties><string name="Name">Inventory</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Gear panel: your race, your weapons, equip with one tap. Also shows boss drops.
@@ -6722,7 +6804,7 @@ lootRemote.OnClientEvent:Connect(function(weaponId)
 		UI.tween(toastLabel, 1, { TextTransparency = 1 })
 	end)
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX37"><Properties><string name="Name">FastMode</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- "Faster shaders": trades some beauty for a much better frame rate on weak devices.
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX38"><Properties><string name="Name">FastMode</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- "Faster shaders": trades some beauty for a much better frame rate on weak devices.
 -- Turns off shadows, post effects, fog bands, decorative lights, particles and UI animation.
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
@@ -6818,7 +6900,7 @@ task.delay(3, function()
 		apply(true)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX38"><Properties><string name="Name">ScreenFX</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX39"><Properties><string name="Name">ScreenFX</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 if Config.Mode ~= "Game" then return end
 
 -- Screen effects: boss roars shake the camera, madness warps your view.
@@ -6862,5 +6944,5 @@ RunService:BindToRenderStep("ScreenFX", Enum.RenderPriority.Camera.Value + 2, fu
 		camera.CFrame = camera.CFrame * offset
 	end
 end)
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX40"><Properties><string name="Name">StarterCharacterScripts</string></Properties></Item></Item>
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX46"><Properties><string name="Name">StarterCharacterScripts</string></Properties></Item></Item>
 </roblox>
