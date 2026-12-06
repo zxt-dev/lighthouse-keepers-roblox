@@ -149,6 +149,10 @@ Weapons are balanced: a Godly weapon hits about twice as hard as a Common one, n
 - **Faster shaders** (Settings, or the button in game) turns off shadows, post effects, fog bands, decorative lights, particles and UI animation for a much better frame rate on weak devices.
 - Textures: everything uses Roblox's built-in materials, particles and lighting. Painted decals and custom textures need images uploaded to Roblox, so they can be added later by whoever has the artwork.
 
+## Using generated models (BossSkins)
+
+Generated .glb models live in `models/`. See `models/README.md`. Put the imported mesh in ServerStorage > Skins with the boss's name and the `BossSkins` script welds it onto the boss.
+
 ## Saving
 
 - `SaveSystem` saves each player's **best day** and **escape count** (always).
